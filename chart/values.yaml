@@ -154,7 +154,10 @@ fuseki:
     # numberOfReplicas=2 each node needs room for one full replica of every
     # volume below simultaneously. Bump alongside DISK_SIZE_GB (and the
     # other sizes here) for a real book collection.
-    size: 5Gi
+    # 10Gi: a ~60-book load outgrew 5Gi (TDB2 is append-only until compacted).
+    # A PVC can't shrink, so never lower this below a live volume's size —
+    # helm upgrade (and its --atomic rollback) fail on the PVC patch.
+    size: 10Gi
     storageClass: ""
   external:
     endpoint: ""  # e.g. http://my-fuseki:3030/campaign

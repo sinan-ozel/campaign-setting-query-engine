@@ -1,4 +1,4 @@
-{{- if .Values.ingest.enabled }}
+{{- if and .Values.ingest.enabled (not .Values.serve.enabled) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

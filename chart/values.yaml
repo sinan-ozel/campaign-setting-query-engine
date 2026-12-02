@@ -14,6 +14,29 @@ image:
 ingest:
   enabled: true
 
+# ── Serve mode (read-only, from a backup) ───────────────────────────────────
+# The Kubernetes counterpart of serve/docker-compose.yaml: only Fuseki and the
+# MCP server (CSQE_MODE=serve). No Redis, MinIO, workers, LLM or dashboard;
+# `ingest`, `redis`, `minio` and `llmServer` are ignored.
+#
+# On every Fuseki pod start, an init container (same Fuseki image) loads a
+# backup from the claim below into an emptyDir with tdb2.tdbloader; Fuseki
+# then serves that copy. The claim is mounted read-only and never written.
+#
+# Version contract: the claim holds one folder per data version,
+# v<major>.<minor>/campaign_v<major>.<minor>_<timestamp>.nq.gz (as written by
+# download-backup/). The chart mounts only the folder matching the server
+# image's major.minor, so any 0.2.x server loads v0.2/ and nothing else.
+serve:
+  enabled: false
+  backups:
+    # PVC holding the v<major>.<minor>/ folders. Required when serve.enabled.
+    existingClaim: ""
+    # A file name inside v<major>.<minor>/ to load; blank loads the newest.
+    file: ""
+  # Cap for the loaded TDB2 copy (~470Mi for a 13M backup of ~880k quads).
+  dataSizeLimit: 5Gi
+
 # ── Per-component replicas & resources ────────────────────────────────────
 server:
   replicaCount: 1

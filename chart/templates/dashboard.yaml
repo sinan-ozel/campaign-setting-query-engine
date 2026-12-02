@@ -1,3 +1,4 @@
+{{- if not .Values.serve.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -80,4 +81,6 @@ spec:
                 name: {{ .Release.Name }}-dashboard
                 port:
                   number: {{ .Values.dashboard.service.port }}
+{{- end }}
+
 {{- end }}

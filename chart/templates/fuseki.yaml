@@ -123,6 +123,10 @@ spec:
               port: 3030
             initialDelaySeconds: 10
             periodSeconds: 5
+          {{- with .Values.fuseki.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: fuseki-data
               mountPath: /fuseki/databases

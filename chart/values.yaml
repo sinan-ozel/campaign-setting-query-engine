@@ -170,6 +170,10 @@ fuseki:
   adminUser: "admin"
   adminPassword: "changeme"
   jvmArgs: "-Xmx4g"
+  # Requests/limits for the Fuseki container (and, in serve mode, sized to
+  # fit the loader too: it runs with the same jvmArgs). TDB2 serves mostly
+  # from memory-mapped files, so the limit should leave room above the heap.
+  resources: {}
   storage:
     # Sized for a handful of test sourcebooks on k3s-anywhere's default
     # DISK_SIZE_GB=60 node disk — Longhorn requires this much *theoretical*

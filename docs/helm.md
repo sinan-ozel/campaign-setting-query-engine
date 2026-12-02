@@ -139,7 +139,8 @@ kubectl logs deploy/<release>-inspector
 | `fuseki.enabled` | `true` | Deploy bundled Fuseki; set `false` to use an external instance |
 | `fuseki.adminUser` | `admin` | Fuseki admin username |
 | `fuseki.adminPassword` | `changeme` | Fuseki admin password |
-| `fuseki.jvmArgs` | `-Xmx4g` | JVM heap for Fuseki |
+| `fuseki.jvmArgs` | `-Xmx4g` | JVM heap for Fuseki (and for the serve-mode loader) |
+| `fuseki.resources` | `{}` | Requests/limits for the Fuseki container |
 | `fuseki.storage.size` | `10Gi` | PVC size for TDB2 data. A PVC can't shrink, so never set this below a live volume's size: `helm upgrade` fails on the PVC patch |
 | `fuseki.storage.storageClass` | `""` | StorageClass; blank uses cluster default |
 | `fuseki.external.endpoint` | `""` | External Fuseki URL when `fuseki.enabled=false` |

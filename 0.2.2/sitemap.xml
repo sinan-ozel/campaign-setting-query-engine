@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+         <loc>https://sinan-ozel.github.io/campaign-setting-query-engine/0.2.2/</loc>
+         <lastmod>2026-12-03</lastmod>
+    </url>
+    <url>
+         <loc>https://sinan-ozel.github.io/campaign-setting-query-engine/0.2.2/admin-api/</loc>
+         <lastmod>2026-12-03</lastmod>
+    </url>
+    <url>
+         <loc>https://sinan-ozel.github.io/campaign-setting-query-engine/0.2.2/configuration/</loc>
+         <lastmod>2026-12-03</lastmod>
+    </url>
+    <url>
+         <loc>https://sinan-ozel.github.io/campaign-setting-query-engine/0.2.2/helm/</loc>
+         <lastmod>2026-12-03</lastmod>
+    </url>
+    <url>
+         <loc>https://sinan-ozel.github.io/campaign-setting-query-engine/0.2.2/mcp-tools/</loc>
+         <lastmod>2026-12-03</lastmod>
+    </url>
+    <url>
+         <loc>https://sinan-ozel.github.io/campaign-setting-query-engine/0.2.2/ontology/</loc>
+         <lastmod>2026-12-03</lastmod>
+    </url>
+    <url>
+         <loc>https://sinan-ozel.github.io/campaign-setting-query-engine/0.2.2/quickstart/</loc>
+         <lastmod>2026-12-03</lastmod>
+    </url>
+</urlset>

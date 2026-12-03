@@ -32,6 +32,71 @@ spec:
               readOnly: true
             - name: fuseki-conf
               mountPath: /fuseki-conf
+        {{- if .Values.serve.enabled }}
+        {{- $dataVersion := include "csqe.dataVersion" . }}
+        # Serve mode: load a backup of this server's data version into the
+        # emptyDir before Fuseki starts. Same image, so the TDB2 format always
+        # matches the Fuseki that serves it.
+        - name: load-backup
+          image: stain/jena-fuseki:5.1.0
+          env:
+            - name: DATA_VERSION
+              value: {{ $dataVersion | quote }}
+            - name: BACKUP_FILE
+              value: {{ .Values.serve.backups.file | quote }}
+            - name: JVM_ARGS
+              value: {{ .Values.fuseki.jvmArgs | quote }}
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              MM="${DATA_VERSION#v}"
+              DB=/fuseki/databases/campaign
+              if [ -f "${DB}.loaded" ]; then
+                echo "Already loaded: $(cat "${DB}.loaded")."
+                exit 0
+              fi
+              if [ -n "${BACKUP_FILE}" ]; then
+                FILE="/backups/${BACKUP_FILE}"
+              else
+                FILE=$(ls -1 /backups/campaign_v"${MM}"_*.nq.gz 2>/dev/null | sort | tail -1 || true)
+              fi
+              if [ -z "${FILE}" ] || [ ! -f "${FILE}" ]; then
+                echo "ERROR: no ${DATA_VERSION} backup to load (BACKUP_FILE='${BACKUP_FILE}')." >&2
+                echo "Put a campaign_v${MM}_<timestamp>.nq.gz (from the 'k3s: Download Fuseki backup'" >&2
+                echo "task) in the ${DATA_VERSION}/ folder of PVC {{ .Values.serve.backups.existingClaim }}." >&2
+                echo "That folder holds:" >&2
+                ls -la /backups >&2 || true
+                exit 1
+              fi
+              NAME=$(basename "${FILE}")
+              case "${NAME}" in
+                campaign_v"${MM}"_*.nq.gz) ;;
+                *)
+                  echo "ERROR: ${NAME} is not a ${DATA_VERSION} backup (expected campaign_v${MM}_*.nq.gz):" >&2
+                  echo "its ontology does not match this server. Set serve.backups.file to a ${DATA_VERSION} backup." >&2
+                  exit 1
+                  ;;
+              esac
+              echo "Loading ${NAME} ($(du -h "${FILE}" | cut -f1)) into ${DB}..."
+              rm -rf "${DB}.partial"
+              java ${JVM_ARGS} -cp /jena-fuseki/fuseki-server.jar tdb2.tdbloader --loc "${DB}.partial" "${FILE}"
+              # The loader's lock names its own PID, which may be live in the
+              # Fuseki container; drop it so Fuseki can open the dataset.
+              rm -f "${DB}.partial/tdb.lock" "${DB}.partial"/Data-*/tdb.lock
+              rm -rf "${DB}"
+              mv "${DB}.partial" "${DB}"
+              echo "${NAME}" > "${DB}.loaded"
+              echo "Loaded ${NAME}: $(du -sh "${DB}" | cut -f1)."
+          volumeMounts:
+            - name: backups
+              mountPath: /backups
+              subPath: {{ $dataVersion }}
+              readOnly: true
+            - name: fuseki-data
+              mountPath: /fuseki/databases
+        {{- end }}
       containers:
         - name: fuseki
           image: stain/jena-fuseki:5.1.0
@@ -58,15 +123,29 @@ spec:
               port: 3030
             initialDelaySeconds: 10
             periodSeconds: 5
+          {{- with .Values.fuseki.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: fuseki-data
               mountPath: /fuseki/databases
             - name: fuseki-conf
               mountPath: /fuseki/configuration
       volumes:
+        {{- if .Values.serve.enabled }}
+        - name: fuseki-data
+          emptyDir:
+            sizeLimit: {{ .Values.serve.dataSizeLimit }}
+        - name: backups
+          persistentVolumeClaim:
+            claimName: {{ .Values.serve.backups.existingClaim | required "serve.backups.existingClaim is required when serve.enabled: a PVC holding v<major>.<minor>/campaign_v*.nq.gz backups." }}
+            readOnly: true
+        {{- else }}
         - name: fuseki-data
           persistentVolumeClaim:
             claimName: {{ .Release.Name }}-fuseki-data
+        {{- end }}
         - name: fuseki-conf
           emptyDir: {}
         - name: config

@@ -21,6 +21,10 @@ spec:
           env:
             - name: FUSEKI_ENDPOINT
               value: {{ include "csqe.fusekiEndpoint" . | quote }}
+            {{- if .Values.serve.enabled }}
+            - name: CSQE_MODE
+              value: serve
+            {{- else }}
             - name: REDIS_URL
               value: {{ include "csqe.redisUrl" . | quote }}
             - name: MINIO_ENDPOINT
@@ -29,6 +33,7 @@ spec:
               value: {{ include "csqe.minioAccessKey" . | quote }}
             - name: MINIO_SECRET_KEY
               value: {{ include "csqe.minioSecretKey" . | quote }}
+            {{- end }}
             - name: LOG_LEVEL
               value: {{ .Values.server.logLevel | quote }}
             - name: ONTOLOGY_SCHEMA_PATH

@@ -41,6 +41,15 @@ All tunables live in `values.yaml`. Pass overrides with `--set` or `-f my-values
 |---|---|---|
 | `ingest.enabled` | `true` | Deploy `pdf-worker` and `graph-worker`. Set `false` for a query-only stack (see [Deploying on AWS with a GPU node](#deploying-on-aws-with-a-gpu-node)) |
 
+### Serve mode (read-only, from a backup)
+
+| Value | Default | Description |
+|---|---|---|
+| `serve.enabled` | `false` | Deploy only Fuseki and the MCP server (`CSQE_MODE=serve`), loaded from a downloaded backup. Ignores `ingest`, `redis`, `minio` and `llmServer`, and drops the dashboard. See [Serving a downloaded backup](#serving-a-downloaded-backup) |
+| `serve.backups.existingClaim` | `""` | PVC holding `v<major>.<minor>/campaign_v*.nq.gz` backups; required when `serve.enabled` |
+| `serve.backups.file` | `""` | File in the version folder to load; blank loads the newest |
+| `serve.dataSizeLimit` | `5Gi` | `emptyDir` cap for the loaded TDB2 copy |
+
 ### MCP server
 
 | Value | Default | Description |
@@ -130,8 +139,9 @@ kubectl logs deploy/<release>-inspector
 | `fuseki.enabled` | `true` | Deploy bundled Fuseki; set `false` to use an external instance |
 | `fuseki.adminUser` | `admin` | Fuseki admin username |
 | `fuseki.adminPassword` | `changeme` | Fuseki admin password |
-| `fuseki.jvmArgs` | `-Xmx4g` | JVM heap for Fuseki |
-| `fuseki.storage.size` | `50Gi` | PVC size for TDB2 data |
+| `fuseki.jvmArgs` | `-Xmx4g` | JVM heap for Fuseki (and for the serve-mode loader) |
+| `fuseki.resources` | `{}` | Requests/limits for the Fuseki container |
+| `fuseki.storage.size` | `10Gi` | PVC size for TDB2 data. A PVC can't shrink, so never set this below a live volume's size: `helm upgrade` fails on the PVC patch |
 | `fuseki.storage.storageClass` | `""` | StorageClass; blank uses cluster default |
 | `fuseki.external.endpoint` | `""` | External Fuseki URL when `fuseki.enabled=false` |
 
@@ -277,6 +287,47 @@ finished graph on cheap CPU-only infrastructure once ingestion is done:
    llmServer.enabled=false` — `pdf-worker`, `graph-worker`, and the GPU LLM
    server never get scheduled; Fuseki/mcp-server/dashboard come up already
    populated.
+
+### Serving a downloaded backup
+
+The Kubernetes counterpart of the
+[quickstart's serve mode](quickstart.md#serve-a-finished-graph-read-only):
+no LLM, Redis, MinIO or workers, just Fuseki and the MCP server over a
+finished graph. The data is the `.nq.gz` file the `k3s: Download Fuseki
+backup` task writes, not a database directory.
+
+1. Put the backup on a volume, in a folder named for its version:
+
+    ```
+    <volume>/
+    └── v0.2/
+        └── campaign_v0.2_2026-12-02_13-25-09.nq.gz
+    ```
+
+    Any volume works; on a single node a read-only `hostPath` PV/PVC is
+    enough.
+
+2. Install in serve mode:
+
+    ```bash
+    helm upgrade --install eberron oci://ghcr.io/sinan-ozel/charts/campaign-setting-query-engine \
+      --version 0.2.2 \
+      --set image.organization=sinanozel \
+      --set serve.enabled=true \
+      --set serve.backups.existingClaim=<pvc>
+    ```
+
+On every Fuseki pod start, a `load-backup` init container (the same
+`stain/jena-fuseki` image) loads the newest backup in the folder into an
+`emptyDir` with `tdb2.tdbloader`, and Fuseki serves that copy. The volume is
+mounted read-only and never written. A 13M backup (~880k quads) becomes
+~470M of TDB2.
+
+The chart mounts only `v<major>.<minor>/` for its own server image, so a
+0.2.x server only ever sees `v0.2/`. A minor bump means the ontology
+changed: the loader fails with a log naming the folder it looked in, and the
+pod stays in `Init` until that version's folder holds a backup. To serve a
+newer backup of the same version, add the file and restart the Fuseki pod.
 
 ## Upgrade
 

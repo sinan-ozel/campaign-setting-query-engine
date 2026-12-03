@@ -150,3 +150,15 @@ Usage: {{ include "csqe.ingressTls" (dict "root" . "tls" .Values.dashboard.ingre
   secretName: {{ .secretName }}
 {{- end -}}
 {{- end }}
+
+{{/*
+Data version folder for serve mode: "v<major>.<minor>" of the server image tag.
+*/}}
+{{- define "csqe.dataVersion" -}}
+{{- $tag := include "csqe.imageTag" . -}}
+{{- $mm := regexFind "^[0-9]+\\.[0-9]+" $tag -}}
+{{- if not $mm -}}
+{{- fail (printf "serve.enabled needs an x.y.z image tag to pick the backup folder, got %q. Set image.tag to the server version, e.g. 0.2.1." $tag) -}}
+{{- end -}}
+{{- printf "v%s" $mm -}}
+{{- end }}

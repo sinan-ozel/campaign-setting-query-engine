@@ -14,6 +14,29 @@ image:
 ingest:
   enabled: true
 
+# ── Serve mode (read-only, from a backup) ───────────────────────────────────
+# The Kubernetes counterpart of serve/docker-compose.yaml: only Fuseki and the
+# MCP server (CSQE_MODE=serve). No Redis, MinIO, workers, LLM or dashboard;
+# `ingest`, `redis`, `minio` and `llmServer` are ignored.
+#
+# On every Fuseki pod start, an init container (same Fuseki image) loads a
+# backup from the claim below into an emptyDir with tdb2.tdbloader; Fuseki
+# then serves that copy. The claim is mounted read-only and never written.
+#
+# Version contract: the claim holds one folder per data version,
+# v<major>.<minor>/campaign_v<major>.<minor>_<timestamp>.nq.gz (as written by
+# download-backup/). The chart mounts only the folder matching the server
+# image's major.minor, so any 0.2.x server loads v0.2/ and nothing else.
+serve:
+  enabled: false
+  backups:
+    # PVC holding the v<major>.<minor>/ folders. Required when serve.enabled.
+    existingClaim: ""
+    # A file name inside v<major>.<minor>/ to load; blank loads the newest.
+    file: ""
+  # Cap for the loaded TDB2 copy (~470Mi for a 13M backup of ~880k quads).
+  dataSizeLimit: 5Gi
+
 # ── Per-component replicas & resources ────────────────────────────────────
 server:
   replicaCount: 1
@@ -147,6 +170,10 @@ fuseki:
   adminUser: "admin"
   adminPassword: "changeme"
   jvmArgs: "-Xmx4g"
+  # Requests/limits for the Fuseki container (and, in serve mode, sized to
+  # fit the loader too: it runs with the same jvmArgs). TDB2 serves mostly
+  # from memory-mapped files, so the limit should leave room above the heap.
+  resources: {}
   storage:
     # Sized for a handful of test sourcebooks on k3s-anywhere's default
     # DISK_SIZE_GB=60 node disk — Longhorn requires this much *theoretical*
@@ -154,7 +181,10 @@ fuseki:
     # numberOfReplicas=2 each node needs room for one full replica of every
     # volume below simultaneously. Bump alongside DISK_SIZE_GB (and the
     # other sizes here) for a real book collection.
-    size: 5Gi
+    # 10Gi: a ~60-book load outgrew 5Gi (TDB2 is append-only until compacted).
+    # A PVC can't shrink, so never lower this below a live volume's size —
+    # helm upgrade (and its --atomic rollback) fail on the PVC patch.
+    size: 10Gi
     storageClass: ""
   external:
     endpoint: ""  # e.g. http://my-fuseki:3030/campaign

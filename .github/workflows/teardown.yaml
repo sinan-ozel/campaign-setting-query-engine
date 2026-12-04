@@ -51,7 +51,7 @@ jobs:
 
   cluster:
     needs: backup
-    uses: sinan-ozel/k3s-anywhere/.github/workflows/cluster.yaml@v0.2.13
+    uses: sinan-ozel/k3s-anywhere/.github/workflows/cluster.yaml@v0.2.14
     with:
       provider: ${{ inputs.provider }}
       config: infrastructure/configs/csqe
@@ -59,5 +59,5 @@ jobs:
       action: teardown
       # See provision.yaml — cluster.yaml's own `image` default lags behind
       # its @vX.Y.Z ref, so pin it explicitly.
-      image: sinanozel/k3s-anywhere:0.2.13
+      image: sinanozel/k3s-anywhere:0.2.14
     secrets: inherit

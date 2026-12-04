@@ -1,6 +1,6 @@
 name: Provision cluster
 
-# Requires k3s-anywhere >= v0.2.13 (v0.1.7: GPU node fix — nvidia-container-toolkit
+# Requires k3s-anywhere >= v0.2.14 (v0.1.7: GPU node fix — nvidia-container-toolkit
 # + containerd runtime config + --node-label. v0.1.8: fetch.sh sops decrypt
 # --input-type fix. v0.1.9: ACTION=check; fixes the GPU agent's cloud-init —
 # ubuntu-drivers autoinstall instead of a pinned nvidia-driver-NNN package
@@ -102,8 +102,11 @@ name: Provision cluster
 # actual journalctl output, and nvidia-ctk's own config.toml.tmpl format
 # has changed shape across versions before (see v0.2.5-v0.2.9 above).
 # Reverted to the floating-latest behavior last confirmed working, rather
-# than keep guessing against a live, costing cluster — this is what's
-# pinned below.
+# than keep guessing against a live, costing cluster.
+# v0.2.14: the cluster-output artifact is kept 90 days (artifact_retention_days)
+# instead of 7. Backup, deploy, purge, restore and teardown all fetch it for
+# the kubeconfig; a 24-day-old cluster's teardown failed when it had expired.
+# This is what's pinned below.
 # See ../../../k3s-anywhere's pulumi/aws and pulumi/exoscale
 # cloud_init_agent(), and scripts/fetch/fetch.sh.
 
@@ -120,7 +123,7 @@ on:
 
 jobs:
   cluster:
-    uses: sinan-ozel/k3s-anywhere/.github/workflows/cluster.yaml@v0.2.13
+    uses: sinan-ozel/k3s-anywhere/.github/workflows/cluster.yaml@v0.2.14
     with:
       provider: ${{ inputs.provider }}
       config: infrastructure/configs/csqe
@@ -130,7 +133,7 @@ jobs:
       # ref it ships with — pin it explicitly or provisioning silently runs
       # whatever image that default points at, regardless of the @vX.Y.Z
       # ref above.
-      image: sinanozel/k3s-anywhere:0.2.13
+      image: sinanozel/k3s-anywhere:0.2.14
       # Replace with the age1... public key from `k3s: First-time setup
       # (AWS)` / `age-keygen` (see .github/SECRETS.md).
       sops_age_recipient: age1n7etqu9s3339aap0rusrvlvmrgxwjzmsv5xj9zruvuwf5gexddfqzemna7
